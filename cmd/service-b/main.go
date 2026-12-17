@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"log/slog"
 	"math/rand"
 	"net/http"
 	"os"
@@ -39,19 +40,22 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/work", func(w http.ResponseWriter, r *http.Request) {
 		// r.Context() already carries the span context extracted from service A.
-		_, span := tracer.Start(r.Context(), "do-work")
+		ctx, span := tracer.Start(r.Context(), "do-work")
 		defer span.End()
 
-		time.Sleep(time.Duration(50+rand.Intn(200)) * time.Millisecond)
-		jobsCounter.Add(r.Context(), 1)
+		delay := time.Duration(50+rand.Intn(200)) * time.Millisecond
+		time.Sleep(delay)
+		jobsCounter.Add(ctx, 1)
 
 		if rand.Intn(10) == 0 {
 			err := fmt.Errorf("random failure")
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
+			slog.ErrorContext(ctx, "work failed", "delay_ms", delay.Milliseconds(), "err", err)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		slog.InfoContext(ctx, "work completed", "name", r.URL.Query().Get("name"), "delay_ms", delay.Milliseconds())
 		fmt.Fprintf(w, "service-b: hello %s", r.URL.Query().Get("name"))
 	})
 

@@ -1,2 +1,4 @@
 .git
 deploy
+scripts/
+docker-compose.yml

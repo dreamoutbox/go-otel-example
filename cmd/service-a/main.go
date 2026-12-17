@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -42,17 +43,20 @@ func main() {
 			name = "world"
 		}
 		span.SetAttributes(attribute.String("greeting.name", name))
+		slog.InfoContext(ctx, "handling greeting request", "name", name)
 
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, serviceBURL+"/work?name="+name, nil)
 		resp, err := client.Do(req)
 		if err != nil {
 			span.RecordError(err)
+			slog.ErrorContext(ctx, "service-b call failed", "err", err)
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
 		defer resp.Body.Close()
 		body, _ := io.ReadAll(resp.Body)
 		if resp.StatusCode >= http.StatusInternalServerError {
+			slog.ErrorContext(ctx, "service-b returned error", "status", resp.StatusCode)
 			http.Error(w, string(body), http.StatusBadGateway)
 			return
 		}

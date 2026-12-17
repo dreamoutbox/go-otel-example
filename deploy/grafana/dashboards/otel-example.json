@@ -94,7 +94,7 @@
     },
     {
       "id": 5,
-      "type": "traceql",
+      "type": "table",
       "title": "Recent traces",
       "gridPos": {
         "x": 0,
