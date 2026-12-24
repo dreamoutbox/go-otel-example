@@ -10,6 +10,8 @@ A minimal Go playground for OpenTelemetry traces, metrics, and logs using Grafan
 
 ![traces](readme-images/traces.png)
 
+![alert](readme-images/alert.png)
+
 ## Architecture
 
 ```mermaid
@@ -77,6 +79,7 @@ Grafana has anonymous Admin access enabled, so no login is required.
 | Grafana dashboard | http://localhost:3000/d/otel-example/otel-example |
 | Traces Drilldown | http://localhost:3000/a/grafana-exploretraces-app/explore |
 | Logs Drilldown | http://localhost:3000/a/grafana-lokiexplore-app/explore |
+| Alerts | http://localhost:3000/alerting/list |
 | Prometheus | http://localhost:9090 |
 | Service A | http://localhost:8080/hello |
 
@@ -111,7 +114,12 @@ Grafana has anonymous Admin access enabled, so no login is required.
      ```promql
      sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))
      ```
-6. **Compare stdout logs with Loki**: Since `slog` fans out to stdout and OTLP, you can also stream logs directly from containers:
+6. **Trigger the example alert**: A provisioned Grafana alert rule (`High 5xx error rate` in the `OTel Example` folder) fires per `service_name` when the 5xx ratio exceeds 5% over 1m (evaluated every 10s, `for: 10s`). You can reproduce it deterministically using `?fail=true` (forwarded from `service-a` to `service-b`, forcing HTTP 500/502) and watch it transition to `Alerting` with:
+   ```sh
+   ./scripts/trigger-alert.sh
+   ```
+   Open http://localhost:3000/alerting/list to inspect the firing instances. No notification contact point is configured, so alerts appear in the Grafana UI and API only.
+7. **Compare stdout logs with Loki**: Since `slog` fans out to stdout and OTLP, you can also stream logs directly from containers:
    ```sh
    docker compose logs -f service-a service-b
    ```
@@ -134,9 +142,10 @@ deploy/otel-collector.yaml                    # OTLP pipelines and service_name 
 deploy/tempo.yaml                             # Tempo storage and metrics_generator config
 deploy/prometheus.yml                         # Scrapes otel-collector:8889 every 5s
 deploy/loki.yaml                              # Loki single-binary config with structured metadata
-deploy/grafana/provisioning/                  # Auto-provisioned datasources and dashboards
+deploy/grafana/provisioning/                  # Auto-provisioned datasources, dashboards, and alerts
 deploy/grafana/dashboards/otel-example.json   # Prebuilt dashboard
 scripts/compose-up.sh                         # Build and start the stack
 scripts/compose-down.sh                       # Stop the stack and remove volumes
 scripts/load.sh                               # Send sample traffic to service-a
+scripts/trigger-alert.sh                      # Force 5xx errors until the alert fires
 ```

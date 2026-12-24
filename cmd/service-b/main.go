@@ -47,8 +47,13 @@ func main() {
 		time.Sleep(delay)
 		jobsCounter.Add(ctx, 1)
 
-		if rand.Intn(10) == 0 {
-			err := fmt.Errorf("random failure")
+		forcedFail := r.URL.Query().Get("fail") == "true"
+		if forcedFail || rand.Intn(10) == 0 {
+			reason := "random failure"
+			if forcedFail {
+				reason = "forced failure"
+			}
+			err := fmt.Errorf("%s", reason)
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
 			slog.ErrorContext(ctx, "work failed", "delay_ms", delay.Milliseconds(), "err", err)

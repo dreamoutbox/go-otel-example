@@ -1,0 +1,85 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: otel-example-alerts
+    folder: OTel Example
+    # Short interval and `for` duration so a single ./scripts/load.sh run triggers the alert.
+    interval: 10s
+    rules:
+      - uid: high-5xx-error-rate
+        title: High 5xx error rate
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: prometheus
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus
+              editorMode: code
+              # Guard denominator with > 0 to avoid NaN when there is no traffic.
+              expr: sum by (service_name) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[1m])) / (sum by (service_name) (rate(http_server_request_duration_seconds_count[1m])) > 0)
+              format: time_series
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+
+          - refId: B
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.05
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+
+        # No 5xx series means zero errors, so keep the alert in Normal state.
+        noDataState: OK
+        execErrState: Error
+        for: 10s
+        annotations:
+          summary: "5xx error rate above 5% on {{ $labels.service_name }}"
+          description: "More than 5% of HTTP requests to {{ $labels.service_name }} returned 5xx over the last minute (current ratio: {{ $values.B.Value }})."
+        labels:
+          severity: warning

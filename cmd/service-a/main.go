@@ -45,7 +45,11 @@ func main() {
 		span.SetAttributes(attribute.String("greeting.name", name))
 		slog.InfoContext(ctx, "handling greeting request", "name", name)
 
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, serviceBURL+"/work?name="+name, nil)
+		targetURL := serviceBURL + "/work?name=" + name
+		if r.URL.Query().Get("fail") == "true" {
+			targetURL += "&fail=true"
+		}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 		resp, err := client.Do(req)
 		if err != nil {
 			span.RecordError(err)
