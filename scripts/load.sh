@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Send traffic to service A so dashboards have data. Usage: ./scripts/load.sh [count]
+# Send traffic to service A so dashboards have data. 
+# Usage: 
+# ./scripts/load.sh [count]
 set -euo pipefail
 count="${1:-100}"
 for i in $(seq 1 "$count"); do
